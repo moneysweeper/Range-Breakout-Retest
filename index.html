@@ -159,28 +159,27 @@ async function getRange(symbol,session,now){
   if(!forming) fixedRange = range;
   return range;
 }
-async function dailyChange(symbol) {
-  try {
-    const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol='+symbol+'USDT',
-      {cache:'no-store', signal:AbortSignal.timeout(5000)});
-    if (!res.ok) return null;
-    const ticker = await res.json();
-    const delta = parseFloat(ticker.priceChange), pct = parseFloat(ticker.priceChangePercent);
-    return Number.isFinite(delta) && Number.isFinite(pct) ? {delta,pct} : null;
-  } catch { return null; }
+function dailyChange(data) {
+  // 09:00 KST is 00:00 UTC. All supported intervals include this opening candle.
+  const last = data.at(-1);
+  const start = Math.floor(last.time / 86400) * 86400;
+  const open = data.find(bar => bar.time === start)?.open;
+  if (!Number.isFinite(open) || open <= 0 || !Number.isFinite(last.close)) return null;
+  const delta = last.close - open;
+  return {delta, pct:delta / open * 100};
 }
 function showChange(change) {
   const label = el('change');
   label.className = 'sub';
-  label.textContent = '24시간 등락률 —';
+  label.textContent = '09:00 KST 등락률 —';
   if (!change) return;
   const {delta,pct} = change;
-  label.textContent = `24시간 ${delta>0?'+':''}${fmt(delta)} (${pct>0?'+':''}${pct.toFixed(2)}%)`;
+  label.textContent = `09:00 KST ${delta>0?'+':''}${fmt(delta)} (${pct>0?'+':''}${pct.toFixed(2)}%)`;
   if (delta) label.className = delta>0?'positive':'negative';
 }
 async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${tf==="60"?"1h":tf+"m"}&limit=${tf==="5"?320:120}`;const now=Date.now(), session=nySession(now);
-const [res,{hi,lo},change] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now),dailyChange(asset)]);
-if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);showChange(change);document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
+const [res,{hi,lo}] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now)]);
+if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);showChange(dailyChange(data));document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
 lines.forEach(l=>candles.removePriceLine(l));lines=[];
 el('period').textContent = new Date(session.start).toISOString().slice(5,10).replace('-','/') + ' 뉴욕 · 한국 ' + korea.format(session.start)+'–익일 '+korea.format(session.end)+' · '+(session.forming?'형성 중':'확정');
 document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,axisLabelVisible:true}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,axisLabelVisible:true}));
