@@ -28,11 +28,35 @@
 .ny-log summary{cursor:pointer;color:#c9d5eb}.ny-log table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .ny-log :is(td,th){padding:7px 2px;text-align:right;border-bottom:1px solid var(--line)}
 .ny-log :is(td,th):first-child{text-align:left}.ny-log td:nth-child(2){color:#82a7ff}.ny-log td:last-child{color:#f2bb58}
+#marketPanel{container-type:inline-size;background:#101823}
+.quote,.coin,.intervals,.tabs,#expand{display:flex;align-items:center}
+.quote{padding:10px 10px 12px;gap:.48em;font:15px Arial,sans-serif;font-size:clamp(12px,4.14cqw,21px);white-space:nowrap;letter-spacing:-.035em}
+.coin{position:relative;cursor:pointer;gap:.3em;color:#53e5cd}
+.coin:focus-within{outline:1px solid currentColor}
+#asset{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#icon{display:grid;place-items:center;width:1.68em;height:1.68em;border-radius:50%;font-weight:bold;color:white}
+.caret{font-size:.6em}
+#price{border-left:1px solid #374255;padding-left:.6em}
+.quote #change{font-size:1em;margin:0;letter-spacing:-.02em}
+.quote .positive{color:#3adbb7}
+.intervals{padding:0 10px 12px;gap:6px}
+.tabs{flex:1;justify-content:space-between;background:#0b101c;border:1px solid #303b50;border-radius:9px;padding:5px}
+.tabs .tf{padding:6px 0;flex:1;color:#a9b3c7;white-space:nowrap;font-size:clamp(11px,3.65cqw,15px)}
+.tabs .tf:nth-child(4),.tabs .tf:nth-child(5){flex:1.32}
+.tabs .tf.active{background:#1b353a;color:#52e5cb}
+#expand{justify-content:center;background:none;border:0;color:#a9b3c7;cursor:pointer;padding:4px;height:38px}
+body:has(#marketPanel.expanded){overflow:hidden}
+#marketPanel.expanded{position:fixed;inset:0;z-index:20;border-radius:0;display:flex;flex-direction:column}
+.expanded .bounds{display:none}
+.expanded #chart{flex:1;min-height:0}
 </style>
 </head><body>
 <header><div class="brand"><div class="logo">↗</div><div>RANGE LAB<small>SPOT STRATEGY MONITOR</small></div></div><div class="head-right"><span><i class="pulse"></i><span id="connection">연결 확인 중</span></span><span class="refreshtext">자동 갱신 · 10초</span><span id="clock">--:--:--</span></div></header>
-<main><section class="top"><div><h1><span id="ticker">BTC</span> 범위 돌파 전략 모니터</h1><div class="sub">업로드 영상의 규칙을 선택한 종목의 실시간 차트에 적용합니다.</div></div><div class="actions"><select class="select" id="asset" aria-label="종목"><option>BTC</option><option>ETH</option><option>SOL</option><option>ADA</option><option>NEAR</option></select><select class="select" aria-label="봉 간격" id="timeframe"><option value="5">5분봉</option><option value="15">15분봉</option><option value="30">30분봉</option><option value="60">1시간봉</option><option value="240">4시간봉</option><option value="1440">일봉</option><option value="10080">주봉</option></select><button class="btn" id="refresh">↻　지금 갱신</button></div></section>
-<div class="grid"><section class="panel"><div class="chart-head"><div class="pair"><div class="btcicon" id="icon">₿</div><div><strong id="pair">Bitcoin <span>BTC / USDT</span></strong><div class="sub" style="margin-top:3px">Binance Spot · <span id="chartTf">5분</span></div></div></div><div class="price"><strong id="price">—</strong><div id="change" class="sub">시세 불러오는 중</div></div></div><div class="chart-tools"><button class="tf" data-tf="5" data-interval="5m" aria-label="5분봉">5m</button><button class="tf" data-tf="15" data-interval="15m" aria-label="15분봉">15m</button><button class="tf" data-tf="30" data-interval="30m" aria-label="30분봉">30m</button><button class="tf" data-tf="60" data-interval="1h" aria-label="1시간봉">1h</button><button class="tf" data-tf="240" data-interval="4h" aria-label="4시간봉">4h</button><button class="tf" data-tf="1440" data-interval="1d" aria-label="일봉">1d</button><button class="tf" data-tf="10080" data-interval="1w" aria-label="주봉">1w</button><span class="legend"><i style="background:#a78bfa"></i>뉴욕장 첫 4시간</span></div><div id="chart" class="chart"></div><section class="bounds" aria-label="가격 범위 해설">
+<main><section class="top"><div><h1><span id="ticker">BTC</span> 범위 돌파 전략 모니터</h1><div class="sub">업로드 영상의 규칙을 선택한 종목의 실시간 차트에 적용합니다.</div></div><div class="actions"><select class="select" aria-label="봉 간격" id="timeframe"><option value="5">5분봉</option><option value="15">15분봉</option><option value="30">30분봉</option><option value="60">1시간봉</option><option value="240">4시간봉</option><option value="1440">일봉</option><option value="10080">주봉</option></select><button class="btn" id="refresh">↻　지금 갱신</button></div></section>
+<div class="grid"><section class="panel" id="marketPanel">
+<div class="quote"><label class="coin"><span id="icon">₿</span><b id="pair">BTC/USDT</b><span class="caret">▼</span><select class="select" id="asset" aria-label="종목"><option>BTC</option><option>ETH</option><option>SOL</option><option>ADA</option><option>NEAR</option></select></label>
+<strong id="price">—</strong><span id="change">—</span></div>
+<div class="intervals"><div class="tabs"><button class="tf" data-tf="5" data-interval="5m" aria-label="5분봉">5분</button><button class="tf" data-tf="15" data-interval="15m" aria-label="15분봉">15분</button><button class="tf" data-tf="30" data-interval="30m" aria-label="30분봉">30분</button><button class="tf" data-tf="60" data-interval="1h" aria-label="1시간봉">1시간</button><button class="tf" data-tf="240" data-interval="4h" aria-label="4시간봉">4시간</button><button class="tf" data-tf="1440" data-interval="1d" aria-label="일봉">일</button><button class="tf" data-tf="10080" data-interval="1w" aria-label="주봉">주</button></div><button id="expand" aria-label="차트 확대" aria-pressed="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7"/></svg></button></div><div id="chart" class="chart"></div><section class="bounds" aria-label="가격 범위 해설">
   <div class="bounds-head"><b>뉴욕장 첫 4시간</b><small id="period">09:30–13:30 ET</small></div>
   <div class="bounds-grid">
     <div class="bound">
@@ -130,9 +154,8 @@ function resetMarket(){
   precision = digits;
   el('ticker').textContent = asset;
   el('icon').textContent = icon;
-  el('pair').firstChild.nodeValue = name + ' ';
-  el('pair').querySelector('span').textContent = asset + ' / USDT';
-  el('chartTf').textContent = el('timeframe').selectedOptions[0].textContent;
+  el('pair').textContent = asset+'/USDT';
+  el('icon').style.background = {BTC:'#ff9913',ETH:'#647eea',SOL:'#794ada',ADA:'#2162bb',NEAR:'#23796e'}[asset];
   lines.forEach(line => candles.removePriceLine(line));
   lines = [];
   band = null;
@@ -143,7 +166,7 @@ function resetMarket(){
   el('period').textContent = '뉴욕장 범위 조회 중';
   el('feed').replaceChildren();
   el('change').className = 'sub';
-  el('change').textContent = el('connection').textContent = '시세 불러오는 중';
+  el('change').textContent = '—'; el('connection').textContent = '시세 불러오는 중';
   el('meter').style.width = '0%';
   el('meterText').textContent = '범위 계산 대기';
   setChecks([false,false,false]);
@@ -245,15 +268,15 @@ function dailyChange(data, dayOpen) {
 function showChange(change) {
   const label = el('change');
   label.className = 'sub';
-  label.textContent = '등락률 —';
+  label.textContent = '—';
   if (!change) return;
   const {delta,pct} = change;
-  label.textContent = `${delta>0?'+':''}${fmt(delta)} (${pct>0?'+':''}${pct.toFixed(2)}%)`;
+  label.textContent = `${pct>0?'+':''}${pct.toFixed(2)}%`;
   if (delta) label.className = delta>0?'positive':'negative';
 }
 async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${document.querySelector(".tf.active").dataset.interval}&limit=${tf==="5"?1000:tf==="15"?700:tf==="30"?350:tf==="60"?180:120}`;const now=Date.now(), session=nySession(now);
 const [res,{hi,lo},history,dayOpen] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now),previousRanges(asset,session.start),tf==='10080'?weeklyDayOpen(asset,now):undefined]);
-if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session,hi,lo,history);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);showChange(dailyChange(data,dayOpen));document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
+if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session,hi,lo,history);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent=fmt(last.close);showChange(dailyChange(data,dayOpen));document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
 lines.forEach(l=>candles.removePriceLine(l));lines=[];
 el('period').textContent = new Date(session.start).toISOString().slice(5,10).replace('-','/') + ' 뉴욕 · 한국 ' + korea.format(session.start)+'–익일 '+korea.format(session.end)+' · '+(session.forming?'형성 중':'확정');
 document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,lineVisible:false,axisLabelVisible:true}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,lineVisible:false,axisLabelVisible:true}));
@@ -272,5 +295,14 @@ el('period').textContent=el('meterText').textContent='범위 조회 실패';
 el('meter').style.width='0%'; setChecks([false,false,false]);
 document.getElementById('connection').textContent='연결 오류';setSignal('시세 연결 실패','잠시 후 다시 요청합니다','!','#f36c7a');addFeed('시세 요청 실패 · 네트워크 또는 API 상태 확인');console.error(e)}}
 function changeTf(v){tf=v;chart.timeScale().applyOptions({timeVisible:Number(v)<1440});document.getElementById('timeframe').value=v;document.querySelectorAll('.tf').forEach(x=>x.classList.toggle('active',x.dataset.tf===v));resetMarket();refresh()}
-document.querySelectorAll('.tf').forEach(x=>x.onclick=()=>changeTf(x.dataset.tf));document.getElementById('timeframe').onchange=e=>changeTf(e.target.value);document.getElementById('refresh').onclick=refresh;window.addEventListener('resize',()=>chart.applyOptions({width:document.getElementById('chart').clientWidth}));changeTf('5');timer=setInterval(refresh,10000);
+document.querySelectorAll('.tf').forEach(x=>x.onclick=()=>changeTf(x.dataset.tf));document.getElementById('timeframe').onchange=e=>changeTf(e.target.value);document.getElementById('refresh').onclick=refresh;window.addEventListener('resize',()=>chart.applyOptions({width:document.getElementById('chart').clientWidth}));function expandChart(active){
+  el('marketPanel').classList.toggle('expanded',active);
+  el('expand').setAttribute('aria-pressed',String(active));
+  el('expand').setAttribute('aria-label',active?'차트 축소':'차트 확대');
+  el('expand').querySelector('path').setAttribute('d',active?'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3':'M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7');
+}
+el('expand').onclick=()=>expandChart(!el('marketPanel').classList.contains('expanded'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')expandChart(false)});
+new ResizeObserver(()=>chart.resize(el('chart').clientWidth,el('chart').clientHeight)).observe(el('chart'));
+changeTf('5');timer=setInterval(refresh,10000);
 </script></body></html>
