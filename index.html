@@ -24,16 +24,16 @@
 </head><body>
 <header><div class="brand"><div class="logo">↗</div><div>RANGE LAB<small>SPOT STRATEGY MONITOR</small></div></div><div class="head-right"><span><i class="pulse"></i><span id="connection">연결 확인 중</span></span><span class="refreshtext">자동 갱신 · 10초</span><span id="clock">--:--:--</span></div></header>
 <main><section class="top"><div><div class="eyebrow">VIDEO STUDY · 01—05</div><h1><span id="ticker">BTC</span> 범위 돌파 전략 모니터</h1><div class="sub">업로드 영상의 규칙을 선택한 종목의 실시간 차트에 적용합니다.</div></div><div class="actions"><select class="select" id="asset" aria-label="종목"><option>BTC</option><option>ETH</option><option>SOL</option><option>ADA</option><option>NEAR</option></select><select class="select" aria-label="봉 간격" id="timeframe"><option value="5">5분봉</option><option value="15">15분봉</option><option value="60">1시간봉</option></select><button class="btn" id="refresh">↻　지금 갱신</button></div></section>
-<div class="grid"><section class="panel"><div class="chart-head"><div class="pair"><div class="btcicon" id="icon">₿</div><div><strong id="pair">Bitcoin <span>BTC / USDT</span></strong><div class="sub" style="margin-top:3px">Binance Spot · <span id="chartTf">5분</span></div></div></div><div class="price"><strong id="price">—</strong><div id="change" class="sub">시세 불러오는 중</div></div></div><div class="chart-tools"><button class="tf" data-tf="5">5m</button><button class="tf" data-tf="15">15m</button><button class="tf" data-tf="60">1h</button><span class="legend"><i style="background:#638fff"></i>상한선　<i style="background:#f2bb58"></i>하한선</span></div><div id="chart" class="chart"></div><section class="bounds" aria-label="가격 범위 해설">
+<div class="grid"><section class="panel"><div class="chart-head"><div class="pair"><div class="btcicon" id="icon">₿</div><div><strong id="pair">Bitcoin <span>BTC / USDT</span></strong><div class="sub" style="margin-top:3px">Binance Spot · <span id="chartTf">5분</span></div></div></div><div class="price"><strong id="price">—</strong><div id="change" class="sub">시세 불러오는 중</div></div></div><div class="chart-tools"><button class="tf" data-tf="5">5m</button><button class="tf" data-tf="15">15m</button><button class="tf" data-tf="60">1h</button><span class="legend"><i style="background:#a78bfa"></i>뉴욕장 첫 4시간</span></div><div id="chart" class="chart"></div><section class="bounds" aria-label="가격 범위 해설">
   <div class="bounds-head"><b>뉴욕장 첫 4시간</b><small id="period">09:30–13:30 ET</small></div>
   <div class="bounds-grid">
     <div class="bound">
-      <div class="bound-title"><b>상한선 · 저항</b><small>최고가</small></div>
+      <div class="bound-title"><b>저항</b><small>최고가</small></div>
       <strong><span id="upper">—</span> <small>USDT</small></strong>
       <p>뉴욕장 첫 4시간 동안 윗꼬리까지 포함한 가장 높은 가격입니다. 범위 확정 후 봉이 이 선 위에서 마감하면 상방 돌파로 봅니다.</p>
     </div>
     <div class="bound">
-      <div class="bound-title"><b>하한선 · 지지</b><small>최저가</small></div>
+      <div class="bound-title"><b>지지</b><small>최저가</small></div>
       <strong><span id="lower">—</span> <small>USDT</small></strong>
       <p>뉴욕장 첫 4시간 동안 아랫꼬리까지 포함한 가장 낮은 가격입니다. 범위 확정 후 봉이 이 선 아래에서 마감하면 하방 이탈로 봅니다.</p>
     </div>
@@ -48,6 +48,43 @@
 <script>
 const chart=LightweightCharts.createChart(document.getElementById('chart'),{layout:{background:{color:'#0d1421'},textColor:'#7f8da2',fontFamily:'Inter,system-ui,sans-serif'},grid:{vertLines:{color:'#182235'},horzLines:{color:'#182235'}},rightPriceScale:{borderColor:'#263248',scaleMargins:{top:.12,bottom:.12}},timeScale:{borderColor:'#263248',timeVisible:true,secondsVisible:false},crosshair:{mode:0},handleScroll:true,handleScale:true});
 const candles=chart.addCandlestickSeries({upColor:'#32d296',downColor:'#f36c7a',borderUpColor:'#32d296',borderDownColor:'#f36c7a',wickUpColor:'#32d296',wickDownColor:'#f36c7a'});
+// Draw in pane coordinates so the band follows zoom, scrolling and resizing.
+let band = null;
+const sessionView = {
+  zOrder: () => 'bottom',
+  renderer: () => ({
+    draw(target) {
+      if (!band) return;
+      const scale = chart.timeScale();
+      const origin = scale.logicalToCoordinate(0);
+      const next = scale.logicalToCoordinate(1);
+      if (origin == null || next == null) return;
+      const left = origin + band.from * (next - origin);
+      const right = origin + band.to * (next - origin);
+      target.useMediaCoordinateSpace(({context:ctx,mediaSize}) => {
+        const h = mediaSize.height;
+        ctx.fillStyle = 'rgba(167,139,250,.15)';
+        ctx.fillRect(left,0,right-left,h);
+        ctx.fillStyle = 'rgba(183,159,255,.65)';
+        for (const x of [left,right]) ctx.fillRect(Math.round(x),0,1,h);
+      });
+    }
+  })
+};
+candles.attachPrimitive({paneViews:()=>[sessionView]});
+function showSession(data, session) {
+  const step = Number(tf)*60000;
+  const first = data[0].time*1000;
+  const from = (session.start-first)/step;
+  const to = (session.end-first)/step;
+  const reset = band?.start !== session.start;
+  band = {from,to,start:session.start};
+  candles.setData(data);
+  if (reset) {
+    const end = Math.max(data.length-1,to)+3;
+    chart.timeScale().setVisibleLogicalRange({from:Math.min(from-6,end-100),to:end});
+  }
+}
 let lines=[],tf='5',timer=null,lastPrice=0;
 const markets = {
   BTC:['Bitcoin','₿',2], ETH:['Ethereum','Ξ',2], SOL:['Solana','◎',2],
@@ -69,6 +106,7 @@ function resetMarket(){
   el('chartTf').textContent = tf==='60'?'1시간':tf+'분';
   lines.forEach(line => candles.removePriceLine(line));
   lines = [];
+  band = null;
   candles.setData([]);
   candles.applyOptions({priceFormat:{type:'price', precision, minMove:1/10**precision}});
   for(const id of ['price','high','low','upper','lower','clock']) el(id).textContent = '—';
@@ -119,12 +157,12 @@ async function getRange(symbol,session,now){
   if(!forming) fixedRange = range;
   return range;
 }
-async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${tf==="60"?"1h":tf+"m"}&limit=100`;const now=Date.now(), session=nySession(now);
+async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${tf==="60"?"1h":tf+"m"}&limit=${tf==="5"?320:120}`;const now=Date.now(), session=nySession(now);
 const [res,{hi,lo}] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now)]);
-if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));candles.setData(data);chart.timeScale().fitContent();const last=data.at(-1),prev=data.at(-2),delta=last.close-prev.close,pct=delta/prev.close*100;lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);document.getElementById('change').textContent=`${delta>=0?'+':''}${fmt(delta)} (${pct>=0?'+':''}${pct.toFixed(2)}%)`;document.getElementById('change').className=delta>=0?'positive':'negative';document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});
+if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session);const last=data.at(-1),prev=data.at(-2),delta=last.close-prev.close,pct=delta/prev.close*100;lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);document.getElementById('change').textContent=`${delta>=0?'+':''}${fmt(delta)} (${pct>=0?'+':''}${pct.toFixed(2)}%)`;document.getElementById('change').className=delta>=0?'positive':'negative';document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});
 lines.forEach(l=>candles.removePriceLine(l));lines=[];
 el('period').textContent = new Date(session.start).toISOString().slice(5,10).replace('-','/') + ' 뉴욕 · 한국 ' + korea.format(session.start)+'–익일 '+korea.format(session.end)+' · '+(session.forming?'형성 중':'확정');
-document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'상한선'}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'하한선'}));
+document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,axisLabelVisible:true}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,axisLabelVisible:true}));
 if(session.forming){
   el('meter').style.width = (now-session.start)/(session.end-session.start)*100+'%';
   el('meterText').textContent = '한국 시간 '+korea.format(session.end)+'에 범위 확정';
