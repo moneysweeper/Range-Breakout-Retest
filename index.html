@@ -159,9 +159,28 @@ async function getRange(symbol,session,now){
   if(!forming) fixedRange = range;
   return range;
 }
+async function dailyChange(symbol) {
+  try {
+    const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol='+symbol+'USDT',
+      {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (!res.ok) return null;
+    const ticker = await res.json();
+    const delta = parseFloat(ticker.priceChange), pct = parseFloat(ticker.priceChangePercent);
+    return Number.isFinite(delta) && Number.isFinite(pct) ? {delta,pct} : null;
+  } catch { return null; }
+}
+function showChange(change) {
+  const label = el('change');
+  label.className = 'sub';
+  label.textContent = '24시간 등락률 —';
+  if (!change) return;
+  const {delta,pct} = change;
+  label.textContent = `24시간 ${delta>0?'+':''}${fmt(delta)} (${pct>0?'+':''}${pct.toFixed(2)}%)`;
+  if (delta) label.className = delta>0?'positive':'negative';
+}
 async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${tf==="60"?"1h":tf+"m"}&limit=${tf==="5"?320:120}`;const now=Date.now(), session=nySession(now);
-const [res,{hi,lo}] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now)]);
-if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session);const last=data.at(-1),prev=data.at(-2),delta=last.close-prev.close,pct=delta/prev.close*100;lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);document.getElementById('change').textContent=`${delta>=0?'+':''}${fmt(delta)} (${pct>=0?'+':''}${pct.toFixed(2)}%)`;document.getElementById('change').className=delta>=0?'positive':'negative';document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
+const [res,{hi,lo},change] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now),dailyChange(asset)]);
+if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent='$'+fmt(last.close);showChange(change);document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
 lines.forEach(l=>candles.removePriceLine(l));lines=[];
 el('period').textContent = new Date(session.start).toISOString().slice(5,10).replace('-','/') + ' 뉴욕 · 한국 ' + korea.format(session.start)+'–익일 '+korea.format(session.end)+' · '+(session.forming?'형성 중':'확정');
 document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,axisLabelVisible:true}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,axisLabelVisible:true}));
@@ -173,7 +192,7 @@ if(session.forming){
   addFeed(asset+'/USDT '+fmt(last.close)+' · 범위 형성 중');
   return;
 }
-const out=last.close>hi||last.close<lo,up=last.close>hi,prevInside=prev.close<=hi&&prev.close>=lo;let pctMeter=out?100:hi===lo?0:Math.min(98,Math.max(4,Math.abs(last.close-(hi+lo)/2)/(hi-lo)*100));document.getElementById('meter').style.width=pctMeter+'%';document.getElementById('meterText').textContent=out?'범위 밖 거래 중 · 마감 대기':'범위 안에서 움직이는 중 · 종가 확인 전';setChecks([true,out,out&&prevInside]);if(out){setSignal(up?'상방 돌파 감지':'하방 돌파 감지','진행 중인 봉 기준 · 마감 전 미확정','↗',up?'#32d296':'#f36c7a');document.getElementById('sigIcon').textContent=up?'↑':'↓';}else{setSignal('범위 내부 · 대기','완성된 봉의 종가 돌파를 기다립니다','Ⅱ','#f2bb58')}document.getElementById('chartTf').textContent=tf==='60'?'1시간':tf+'분';addFeed(`${asset}/USDT ${fmt(last.close)} · ${out?(up?'상방':'하방')+' 돌파 시도':'범위 내 대기'}`)}catch(e){if(id!==request)return;
+const out=last.close>hi||last.close<lo,up=last.close>hi,prevInside=prev.close<=hi&&prev.close>=lo;let pctMeter=out?100:hi===lo?0:Math.min(98,Math.max(4,Math.abs(last.close-(hi+lo)/2)/(hi-lo)*100));document.getElementById('meter').style.width=pctMeter+'%';document.getElementById('meterText').textContent=out?'범위 밖 거래 중 · 마감 대기':'범위 안에서 움직이는 중 · 종가 확인 전';setChecks([true,out,out&&prevInside]);if(out){setSignal(up?'상방 돌파 감지':'하방 돌파 감지','진행 중인 봉 기준 · 마감 전 미확정','↗',up?'#32d296':'#f36c7a');document.getElementById('sigIcon').textContent=up?'↑':'↓';}else{setSignal('범위 내부 · 대기','완성된 봉의 종가 돌파를 기다립니다','Ⅱ','#f2bb58')}document.getElementById('chartTf').textContent=tf==='60'?'1시간':tf+'분';addFeed(`${asset}/USDT ${fmt(last.close)} · ${out?(up?'상방':'하방')+' 돌파 시도':'범위 내 대기'}`)}catch(e){if(id!==request)return;showChange(null);
 lines.forEach(l=>candles.removePriceLine(l)); lines=[];
 for(const key of ['high','low','upper','lower']) el(key).textContent='—';
 el('period').textContent=el('meterText').textContent='범위 조회 실패';
