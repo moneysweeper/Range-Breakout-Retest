@@ -49,9 +49,14 @@ body:has(#marketPanel.expanded){overflow:hidden}
 #marketPanel.expanded{position:fixed;inset:0;z-index:20;border-radius:0;display:flex;flex-direction:column}
 .expanded .bounds{display:none}
 .expanded #chart{flex:1;min-height:0}
+.status-grid{display:grid;grid-template-columns:auto auto;gap:2px 10px;align-items:center}
+.remaining-label{padding-left:13px}
+#clock,#remaining{text-align:right}
+#remaining{color:#52e5cb;font-weight:600}
+@media(max-width:360px){.status-grid{column-gap:6px}.brand small{max-width:88px}}
 </style>
 </head><body>
-<header><div class="brand"><div class="logo">↗</div><div>RANGE LAB<small>SPOT STRATEGY MONITOR</small></div></div><div class="head-right"><span><i class="pulse"></i><span id="connection">연결 확인 중</span></span><span class="refreshtext">자동 갱신 · 10초</span><span id="clock">--:--:--</span></div></header>
+<header><div class="brand"><div class="logo">↗</div><div>RANGE LAB<small>SPOT STRATEGY MONITOR</small></div></div><div class="head-right"><span class="refreshtext">자동 갱신 · 10초</span><div class="status-grid"><span><i class="pulse"></i><span id="connection">연결 확인 중</span></span><span id="clock">--:--:--</span><span class="remaining-label">남은 시간</span><span id="remaining" role="timer" aria-label="봉 마감까지 남은 시간">--:--:--</span></div></div></header>
 <main>
 <div class="grid"><section class="panel" id="marketPanel">
 <div class="quote"><label class="coin"><span id="icon">₿</span><b id="pair">BTC/USDT</b><span class="caret">▼</span><select class="select" id="asset" aria-label="종목"><option>BTC</option><option>ETH</option><option>SOL</option><option>ADA</option><option>NEAR</option></select></label>
@@ -161,7 +166,7 @@ function resetMarket(){
   el('nyRows').replaceChildren();
   candles.setData([]);
   candles.applyOptions({priceFormat:{type:'price', precision, minMove:1/10**precision}});
-  for(const id of ['price','high','low','upper','lower','clock']) el(id).textContent = '—';
+  for(const id of ['price','high','low','upper','lower']) el(id).textContent = '—';
   el('period').textContent = '뉴욕장 범위 조회 중';
   el('feed').replaceChildren();
   el('change').className = 'sub';
@@ -275,7 +280,7 @@ function showChange(change) {
 }
 async function refresh(){const id=++request;try{const url=`https://api.binance.com/api/v3/klines?symbol=${asset}USDT&interval=${document.querySelector(".tf.active").dataset.interval}&limit=${tf==="5"?1000:tf==="15"?700:tf==="30"?350:tf==="60"?180:120}`;const now=Date.now(), session=nySession(now);
 const [res,{hi,lo},history,dayOpen] = await Promise.all([fetch(url,{cache:'no-store'}),getRange(asset,session,now),previousRanges(asset,session.start),tf==='10080'?weeklyDayOpen(asset,now):undefined]);
-if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session,hi,lo,history);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent=fmt(last.close);showChange(dailyChange(data,dayOpen));document.getElementById('connection').textContent='실시간 연결';document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
+if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();if(id!==request)return;const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));showSession(data,session,hi,lo,history);const last=data.at(-1),prev=data.at(-2);lastPrice=last.close;document.getElementById('price').textContent=fmt(last.close);showChange(dailyChange(data,dayOpen));document.getElementById('connection').textContent='실시간 연결';
 lines.forEach(l=>candles.removePriceLine(l));lines=[];
 el('period').textContent = new Date(session.start).toISOString().slice(5,10).replace('-','/') + ' 뉴욕 · 한국 ' + korea.format(session.start)+'–익일 '+korea.format(session.end)+' · '+(session.forming?'형성 중':'확정');
 document.getElementById('high').textContent=el('upper').textContent=fmt(hi);document.getElementById('low').textContent=el('lower').textContent=fmt(lo);lines.push(candles.createPriceLine({price:hi,color:'#638fff',lineWidth:1,lineStyle:2,lineVisible:false,axisLabelVisible:true}));lines.push(candles.createPriceLine({price:lo,color:'#f2bb58',lineWidth:1,lineStyle:2,lineVisible:false,axisLabelVisible:true}));
@@ -293,7 +298,21 @@ for(const key of ['high','low','upper','lower']) el(key).textContent='—';
 el('period').textContent=el('meterText').textContent='범위 조회 실패';
 el('meter').style.width='0%'; setChecks([false,false,false]);
 document.getElementById('connection').textContent='연결 오류';setSignal('시세 연결 실패','잠시 후 다시 요청합니다','!','#f36c7a');addFeed('시세 요청 실패 · 네트워크 또는 API 상태 확인');console.error(e)}}
-function changeTf(v){tf=v;chart.timeScale().applyOptions({timeVisible:Number(v)<1440});document.querySelectorAll('.tf').forEach(x=>x.classList.toggle('active',x.dataset.tf===v));resetMarket();refresh()}
+function remainingTime(minutes, now) {
+  // Binance daily bars start at UTC midnight and weekly bars on Monday.
+  const anchor = minutes === 10080 ? Date.UTC(1970,0,5) : 0;
+  const period = minutes * 60000;
+  const seconds = Math.ceil((period - (now-anchor)%period)/1000);
+  const days = Math.floor(seconds/86400);
+  const hms = [Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+  return (days ? days+'일 ' : '') + hms.map(n=>String(n).padStart(2,'0')).join(':');
+}
+function tickHeader(){
+  const now = Date.now();
+  el('clock').textContent = new Date(now).toTimeString().slice(0,8);
+  el('remaining').textContent = remainingTime(Number(tf),now);
+}
+function changeTf(v){tf=v;tickHeader();chart.timeScale().applyOptions({timeVisible:Number(v)<1440});document.querySelectorAll('.tf').forEach(x=>x.classList.toggle('active',x.dataset.tf===v));resetMarket();refresh()}
 document.querySelectorAll('.tf').forEach(x=>x.onclick=()=>changeTf(x.dataset.tf));window.addEventListener('resize',()=>chart.applyOptions({width:document.getElementById('chart').clientWidth}));function expandChart(active){
   el('marketPanel').classList.toggle('expanded',active);
   el('expand').setAttribute('aria-pressed',String(active));
@@ -303,5 +322,9 @@ document.querySelectorAll('.tf').forEach(x=>x.onclick=()=>changeTf(x.dataset.tf)
 el('expand').onclick=()=>expandChart(!el('marketPanel').classList.contains('expanded'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')expandChart(false)});
 new ResizeObserver(()=>chart.resize(el('chart').clientWidth,el('chart').clientHeight)).observe(el('chart'));
-changeTf('5');timer=setInterval(refresh,10000);
+function scheduleClock(){
+  tickHeader();
+  setTimeout(scheduleClock,1000-Date.now()%1000);
+}
+changeTf('5');scheduleClock();document.addEventListener('visibilitychange',tickHeader);timer=setInterval(refresh,10000);
 </script></body></html>
